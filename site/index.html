@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature-Test Map</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<!-- 이 페이지에 들어 있는 제품 구성과 레코드는 모두 예시 데이터다. 실제 데이터가 아니다. -->
+<style>
+body { margin: 0; }
+[hidden] { display: none !important; }
+/* 배치: 브랜드 줄 → (왼쪽: 제품 구성 7개의 세로 탭 | 오른쪽: 구성 제목 → 화면 탭 6개 → 고른 화면). 좁은 화면에서는 제품 구성 탭이 위쪽의 가로 줄로 바뀐다. 밝은 단일 테마이며 외부 자원을 쓰지 않는다. */
+:root {
+  color-scheme: light;
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --sunk: #eef1f5;
+  --line: #dfe4ea;
+  --ink: #17212d;
+  --muted: #5a6878;
+  --accent: #2757c9;
+  --accent-soft: #eaf0fc;
+  --ok: #1b7f55;
+  --ok-bg: #e1f3ea;
+  --fail: #c0312b;
+  --fail-bg: #fbe9e7;
+  --warn: #b8501b;
+  --warn-bg: #fbeee3;
+  --idle: #6b7686;
+  --faint: #b4bcc8;
+  --sans: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --fs-label: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.625rem;
+}
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: var(--fs-base); line-height: 1.5; }
+h1, h2, h3, h4, p, dl, dd, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.wrap {
+  max-width: 1480px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 24px;
+}
+.label { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.mono { font-family: var(--mono); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 브랜드 줄 */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand svg { width: 40px; height: 40px; flex: none; }
+.brand h1 { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em; }
+.meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: var(--fs-sm); }
+.sample { background: var(--sunk); border-radius: 8px; padding: 4px 12px; }
+
+/* 왼쪽 컬럼과 본문 */
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 20px; min-width: 0; padding-top: 59px; }
+.side-cap { display: flex; align-items: center; height: 47px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.cfgs { display: flex; flex-direction: column; gap: 4px; }
+.cfg { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 8px; border: 1px solid transparent; min-width: 0; }
+.cfg:hover { background: var(--sunk); }
+.cfg[aria-selected="true"] { background: var(--surface); border-color: var(--line); }
+.cfg-name { font-family: var(--mono); font-size: var(--fs-lg); font-weight: 600; color: var(--muted); }
+.cfg[aria-selected="true"] .cfg-name { color: var(--accent); }
+.cfg-n { min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: var(--fail-bg); color: var(--fail); font-size: var(--fs-label); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.side-note { font-size: var(--fs-label); color: var(--muted); padding: 0 12px; }
+@media (max-width: 880px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .side { position: static; padding-top: 0; gap: 10px; }
+  .side-cap { height: auto; padding: 0; border-bottom: 0; }
+  .cfgs { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .cfg { flex: none; gap: 14px; }
+  .side-note { padding: 0; }
+}
+
+.main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cfg-head { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.cfg-head h2 { font-family: var(--mono); font-size: var(--fs-xl); font-weight: 700; }
+.cfg-head p { color: var(--muted); font-size: var(--fs-sm); }
+
+/* 화면 탭 */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { font-size: var(--fs-base); font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; padding: 10px 14px; white-space: nowrap; display: flex; align-items: baseline; gap: 7px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab .n { font-family: var(--mono); font-size: var(--fs-label); font-weight: 600; background: var(--sunk); color: var(--muted); border-radius: 999px; padding: 1px 8px; }
+.tab[aria-selected="true"] .n { background: var(--accent-soft); color: var(--accent); }
+.tab-sep { flex: none; width: 1px; background: var(--line); margin: 10px 8px; }
+
+.view { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.bar h3 { font-size: var(--fs-lg); font-weight: 650; }
+.bar .hint { font-size: var(--fs-sm); color: var(--muted); }
+.tools { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+
+/* 분류 고르기 */
+.seg { display: inline-flex; flex-wrap: wrap; background: var(--sunk); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button { padding: 5px 12px; border-radius: 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 0 0 1px var(--line); }
+.seg .axis { font-weight: 500; opacity: 0.75; }
+.search { font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; width: min(300px, 100%); }
+.search::placeholder { color: var(--idle); }
+
+.quiet { color: var(--muted); }
+.frac.bad { color: var(--fail); font-weight: 700; }
+.pick { font: inherit; font-size: var(--fs-lg); font-weight: 650; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+details.more { display: flex; flex-direction: column; }
+details.more summary { font-size: var(--fs-lg); font-weight: 650; cursor: pointer; padding: 4px 0; }
+details.more summary span { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); margin-left: 10px; }
+details.more[open] summary { margin-bottom: 12px; }
+.tc-list .who { color: var(--muted); font-size: var(--fs-label); }
+
+/* 관계 지도 */
+.focus-info { padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+.focus-info .name { font-size: var(--fs-lg); font-weight: 650; overflow-wrap: anywhere; }
+.focus-info .txt { font-size: var(--fs-sm); color: var(--muted); max-width: 90ch; }
+.link { color: var(--accent); font-weight: 600; font-size: var(--fs-sm); }
+.link:hover { text-decoration: underline; }
+.map { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 88px; min-width: 760px; padding: 18px; align-items: start; }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wires path { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+.wires.focus path { opacity: 0.2; }
+.wires.focus path.on { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.mcol { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mcol > .label { padding-bottom: 6px; }
+.node { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
+.node .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node.mono-t .t { font-family: var(--mono); font-weight: 500; }
+.node:hover { border-color: var(--accent); }
+.node.kid { margin-left: 18px; }
+.node.group { background: var(--sunk); }
+.node.gap { border-color: var(--fail); color: var(--fail); }
+.node.loose { border-style: dashed; color: var(--idle); }
+.node .flag { flex: none; font-size: var(--fs-label); font-weight: 600; }
+.map.focus .node:not(.on) { opacity: 0.35; }
+.node.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 요약 상자 */
+.summary { display: flex; align-items: center; gap: 14px 40px; flex-wrap: wrap; padding: 18px 22px; }
+.summary-head { align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; padding-right: 40px; border-right: 1px solid var(--line); max-width: 250px; }
+.summary-head b { font-size: var(--fs-lg); font-weight: 650; }
+.summary-head span { font-size: var(--fs-sm); color: var(--muted); }
+.stats { display: flex; gap: 14px 44px; flex-wrap: wrap; }
+.stat { display: flex; flex-direction: column; gap: 8px; }
+.stat-value { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.stat-value.bad { color: var(--fail); }
+.stat-value small { font-size: var(--fs-base); font-weight: 500; color: var(--muted); }
+@media (max-width: 640px) { .summary-head { border-right: 0; padding-right: 0; max-width: none; } }
+
+/* 표 */
+.scroller { min-width: 0; overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+thead th { background: var(--sunk); border-bottom: 1px solid var(--line); padding: 10px 14px 8px; text-align: left; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+thead th:first-child { border-top-left-radius: 9px; } thead th:last-child { border-top-right-radius: 9px; }
+thead th.field { font-family: var(--mono); color: var(--accent); }
+tbody td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; font-size: var(--fs-sm); }
+tbody tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; }
+td.nowrap { white-space: nowrap; }
+td.text { min-width: 220px; max-width: 420px; line-height: 1.55; }
+td.joined { color: var(--muted); }
+.id { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+button.id { color: var(--accent); }
+button.id:hover { text-decoration: underline; }
+.null { color: var(--faint); font-family: var(--mono); }
+.empty { padding: 28px 14px; text-align: center; color: var(--muted); }
+.foot { color: var(--muted); font-size: var(--fs-sm); }
+
+.pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: var(--fs-label); font-weight: 600; white-space: nowrap; }
+.pill.crit { background: var(--fail); color: #fff; }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.plain { background: var(--sunk); color: var(--muted); }
+.tag { display: inline-block; padding: 0 8px; border-radius: 6px; font-family: var(--mono); font-size: var(--fs-label); font-weight: 600; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+
+/* 검증 공백 표 */
+tr.frow { cursor: pointer; }
+tr.frow:hover td { background: var(--bg); }
+tr.frow.open td { background: var(--accent-soft); border-bottom-color: transparent; }
+tr.bundle td { background: var(--sunk); font-weight: 600; }
+.fname { display: flex; align-items: baseline; gap: 10px; width: 100%; min-width: 220px; }
+.caret { width: 10px; color: var(--muted); font-size: 0.75rem; transition: transform 0.15s; flex: none; }
+tr.open .caret { transform: rotate(90deg); }
+.fname .nm { font-weight: 600; font-size: var(--fs-base); }
+.fname .fid { font-family: var(--mono); font-size: var(--fs-label); color: var(--muted); }
+.child .fname { padding-left: 22px; }
+.marks { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.mark { width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9375rem; font-weight: 700; line-height: 1; flex: none; }
+.mark.ok { background: var(--ok-bg); color: var(--ok); }
+.mark.fail { background: var(--fail); color: #fff; }
+.legend { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: var(--fs-sm); font-weight: 600; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .mark { width: 24px; height: 24px; font-size: var(--fs-label); }
+tr.detail td { background: var(--accent-soft); padding: 4px 16px 18px 36px; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
+.card { background: var(--surface); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card h4 { font-family: var(--mono); font-size: var(--fs-base); }
+.card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: var(--fs-sm); }
+.card dt { color: var(--muted); white-space: nowrap; }
+.tc-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.tc-list li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.tc-list .nm { font-family: var(--mono); overflow-wrap: anywhere; }
+.tc-list .none { color: var(--fail); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .caret { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#2757c9"/>
+        <path d="M12 12 28 14M12 20 28 14M12 20 28 26" stroke="#fff" stroke-width="1.6" fill="none" opacity="0.85"/>
+        <circle cx="12" cy="12" r="2.5" fill="#fff"/><circle cx="12" cy="20" r="2.5" fill="#fff"/><circle cx="12" cy="28" r="2.5" fill="#fff"/>
+        <circle cx="28" cy="14" r="3" fill="#fff"/><circle cx="28" cy="26" r="3" fill="#fff"/>
+        <circle cx="12" cy="28" r="4.2" fill="none" stroke="#f6c453" stroke-width="2"/>
+      </svg>
+      <h1>Feature-Test Map</h1>
+    </div>
+    <div class="meta">
+      <span class="sample">표시된 제품 구성과 레코드는 모두 예시다</span>
+      <span>마지막 변환 12-03 00:40</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="side">
+      <span class="label side-cap" id="cfg-cap">제품 구성</span>
+      <div class="cfgs" role="tablist" aria-labelledby="cfg-cap" aria-orientation="vertical" id="cfgs"></div>
+      <p class="side-note">숫자는 검증되지 않은 기능의 개수다.</p>
+    </aside>
+
+    <main class="main">
+      <div class="cfg-head"><h2 id="cfg-title"></h2><p id="cfg-desc"></p></div>
+      <nav class="tabs" role="tablist" aria-label="화면" id="tabs"></nav>
+      <div class="view" id="view" role="tabpanel"></div>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- 예시 데이터 (실제 데이터가 아님) ---------- */
+  /* 기능: [id, name, parent_id, description, ims_ref] */
+  var F = [
+    ["NS", "Namespace Management", null, "호스트가 namespace를 생성하고 삭제하는 기능의 묶음이다.", "IMS-EX-0100"],
+    ["NS-CREATE", "Namespace Create", "NS", "Namespace Management 커맨드(Create)로 미할당 용량에서 새 namespace를 만들고 NSID를 할당한다.", "IMS-EX-0101"],
+    ["NS-DELETE", "Namespace Delete", "NS", "Namespace Management 커맨드(Delete)로 namespace를 삭제하고 그 용량을 미할당 용량으로 되돌린다.", "IMS-EX-0102"],
+    ["FORMAT", "Format NVM", null, "Format NVM 커맨드로 LBA 형식을 바꾸고, 지정한 경우 사용자 데이터를 삭제한다.", "IMS-EX-0200"],
+    ["SANITIZE", "Sanitize", null, "Sanitize 커맨드로 모든 사용자 데이터를 복구할 수 없게 삭제한다. 진행 중에 전원이 꺼져도 다시 켜진 뒤 동작을 이어서 완료한다.", "IMS-EX-0300"],
+    ["FLUSH", "Flush", null, "Flush 커맨드로 휘발성 쓰기 캐시의 데이터를 비휘발성 매체에 기록한다.", "IMS-EX-0400"],
+    ["PS-TRANSITION", "Power State Transition", null, "Set Features(Power Management)로 지정한 power state로 전환하고, 전환 지연 시간이 규격 안에 든다.", "IMS-EX-0500"],
+    ["SPOR", "Sudden Power-Off Recovery", null, "예고 없이 전원이 꺼진 뒤 다시 켜지면 매핑 정보를 복구하고, 완료 응답을 보낸 쓰기 데이터를 잃지 않는다.", "IMS-EX-0600"],
+    ["FWU", "Firmware Update", null, "펌웨어 이미지를 내려받고 활성화하는 기능의 묶음이다.", "IMS-EX-0700"],
+    ["FWU-DOWNLOAD", "Firmware Image Download", "FWU", "Firmware Image Download 커맨드로 이미지를 여러 조각으로 나누어 받는다.", "IMS-EX-0701"],
+    ["FWU-COMMIT", "Firmware Commit", "FWU", "Firmware Commit 커맨드로 받은 이미지를 지정한 slot에 기록하고 활성화한다.", "IMS-EX-0702"],
+    ["DEALLOC", "Deallocate", null, "Dataset Management 커맨드(Deallocate)로 지정한 LBA 범위의 매핑을 해제한다.", "IMS-EX-0800"],
+    ["SMART-LOG", "SMART / Health Log", null, "Get Log Page로 SMART / Health Information 로그를 돌려준다.", "IMS-EX-0900"],
+    ["THERMAL", "Thermal Throttling", null, "온도가 임계값을 넘으면 성능을 낮추어 온도를 내리고, 온도가 내려가면 성능을 되돌린다.", "IMS-EX-1000"]
+  ];
+  /* 인스턴스 시나리오: [id, feature_id, stimulus, environment, response, response_measure] */
+  var S = [
+    ["NS-CREATE-S1", "NS-CREATE", "호스트가 Namespace Management 커맨드(Create)를 보낸다.", "미할당 용량이 요청한 크기보다 크고, namespace 수가 최대보다 적다.", "새 namespace를 만들고 NSID를 할당한 뒤 커맨드를 성공으로 완료한다.", "완료 상태가 성공이고, Identify의 namespace 목록에 새 NSID가 나타난다."],
+    ["NS-CREATE-S2", "NS-CREATE", "호스트가 Namespace Management 커맨드(Create)를 보낸다.", "미할당 용량이 요청한 크기보다 작다.", "namespace를 만들지 않고 커맨드를 오류로 완료한다.", "완료 상태가 Namespace Insufficient Capacity이고, namespace 목록이 바뀌지 않는다."],
+    ["NS-DELETE-S1", "NS-DELETE", "호스트가 Namespace Management 커맨드(Delete)를 보낸다.", "지정한 NSID의 namespace가 존재하고, 어느 컨트롤러에도 연결되어 있지 않다.", "namespace를 삭제하고 그 용량을 미할당 용량으로 되돌린 뒤 커맨드를 성공으로 완료한다.", "완료 상태가 성공이고, namespace 목록에서 NSID가 사라진다."],
+    ["FORMAT-S1", "FORMAT", "호스트가 Format NVM 커맨드를 보낸다.", "namespace에 사용자 데이터가 기록되어 있고, 진행 중인 입출력이 없다.", "지정한 LBA 형식으로 바꾸고, 지정한 방식으로 사용자 데이터를 삭제한 뒤 커맨드를 성공으로 완료한다.", "완료 상태가 성공이고, 이전에 기록한 데이터가 읽히지 않는다."],
+    ["SANITIZE-S1", "SANITIZE", "호스트가 Sanitize 커맨드를 보낸다.", "모든 namespace에 사용자 데이터가 기록되어 있고, 동작이 끝날 때까지 전원이 유지된다.", "지정한 방식으로 모든 사용자 데이터를 복구할 수 없게 삭제한다.", "Sanitize Status 로그의 상태가 완료이고, 이전에 기록한 데이터가 어느 LBA에서도 읽히지 않는다."],
+    ["SANITIZE-S2", "SANITIZE", "호스트가 Sanitize 커맨드를 보낸다.", "동작이 진행되는 도중에 예고 없이 전원이 꺼졌다가 다시 켜진다.", "전원이 다시 켜진 뒤 중단된 동작을 이어서 완료한다. 완료하기 전에는 입출력 커맨드를 거부한다.", "전원이 켜진 직후의 입출력 커맨드가 Sanitize In Progress로 완료되고, 이후 로그의 상태가 완료로 바뀐다."],
+    ["FLUSH-S1", "FLUSH", "호스트가 Flush 커맨드를 보낸다.", "휘발성 쓰기 캐시가 켜져 있고, 캐시에 아직 기록되지 않은 쓰기 데이터가 있다.", "캐시의 데이터를 비휘발성 매체에 기록한 뒤 커맨드를 성공으로 완료한다.", "완료 상태가 성공이고, 완료 이후에 전원이 꺼져도 그 데이터가 그대로 읽힌다."],
+    ["PS-TRANSITION-S1", "PS-TRANSITION", "호스트가 Set Features(Power Management)로 power state를 지정한다.", "컨트롤러가 다른 power state에 있고, 진행 중인 입출력이 없다.", "지정한 power state로 전환한 뒤 커맨드를 성공으로 완료한다.", "Get Features가 지정한 power state를 돌려주고, 전환에 걸린 시간이 전환 지연 시간 이내다."],
+    ["SPOR-S1", "SPOR", "예고 없이 전원이 꺼졌다가 다시 켜진다.", "전원이 꺼지는 시점에 쓰기 입출력이 진행 중이다.", "매핑 정보를 복구하고 컨트롤러가 준비 상태가 된다.", "컨트롤러가 제한 시간 안에 준비 상태가 되고, 완료 응답을 보낸 쓰기 데이터가 모두 그대로 읽힌다."],
+    ["FWU-DOWNLOAD-S1", "FWU-DOWNLOAD", "호스트가 Firmware Image Download 커맨드를 여러 번 보낸다.", "이미지를 겹치지 않는 조각으로 나누어 차례대로 보낸다.", "각 조각을 받아 보관하고 커맨드를 성공으로 완료한다.", "모든 커맨드의 완료 상태가 성공이다."],
+    ["FWU-COMMIT-S1", "FWU-COMMIT", "호스트가 Firmware Commit 커맨드를 보낸다.", "이미지를 모두 내려받았고, 지정한 slot이 쓰기 가능하다.", "이미지를 slot에 기록하고, 다음 reset에서 그 이미지로 동작한다.", "reset 이후 Identify의 펌웨어 리비전이 새 이미지의 값이다."],
+    ["FWU-COMMIT-S2", "FWU-COMMIT", "호스트가 Firmware Commit 커맨드를 보낸다.", "지정한 slot이 읽기 전용이거나 존재하지 않는다.", "이미지를 기록하지 않고 커맨드를 오류로 완료한다.", "완료 상태가 Invalid Firmware Slot이고, 펌웨어 리비전이 바뀌지 않는다."],
+    ["DEALLOC-S1", "DEALLOC", "호스트가 Dataset Management 커맨드(Deallocate)를 보낸다.", "지정한 LBA 범위에 사용자 데이터가 기록되어 있다.", "그 범위의 매핑을 해제하고 커맨드를 성공으로 완료한다.", "완료 상태가 성공이고, 그 범위를 읽으면 규격에 정한 값이 돌아온다."],
+    ["SMART-LOG-S1", "SMART-LOG", "호스트가 Get Log Page(SMART / Health Information)를 보낸다.", "컨트롤러가 준비 상태다.", "현재 상태를 담은 로그를 돌려준다.", "완료 상태가 성공이고, 온도와 사용량 필드가 유효한 범위의 값이다."],
+    ["THERMAL-S1", "THERMAL", "컨트롤러의 온도가 임계값을 넘는다.", "쓰기 입출력이 계속 진행 중이다.", "성능을 낮추어 온도를 내린다.", "SMART 로그의 thermal throttle 횟수가 늘고, 온도가 임계값 아래로 내려간다."],
+    ["THERMAL-S2", "THERMAL", "컨트롤러의 온도가 임계값 아래로 내려간다.", "성능을 낮춘 상태로 동작하고 있다.", "성능을 원래 수준으로 되돌린다.", "입출력 처리량이 낮추기 이전의 수준으로 돌아온다."]
+  ];
+  /* TC: [id, suite, name, source_file, owner] platform은 owner에 따라 정한다 */
+  var T = [
+    [1, "tc/nvme_admin", "ns_create_basic", "test_namespace.py", "sv"], [2, "tc/nvme_admin", "ns_create_max_count", "test_namespace.py", "sw-dev"],
+    [3, "tc/nvme_admin", "ns_create_no_capacity", "test_namespace.py", "sw-dev"], [4, "tc/nvme_admin", "ns_create_delete_loop", "test_namespace.py", "sv"],
+    [5, "tc/nvme_admin", "ns_delete_basic", "test_namespace.py", "sv"], [6, "tc/nvme_admin", "format_lbaf_change", "test_format.py", "sv"],
+    [7, "tc/nvme_admin", "format_user_data_erase", "test_format.py", "sv"], [8, "tc/nvme_admin", "format_crypto_erase", "test_format.py", "sw-dev"],
+    [9, "tc/nvme_admin", "sanitize_block_erase", "test_sanitize.py", "sw-dev"], [10, "tc/nvme_admin", "sanitize_crypto_erase", "test_sanitize.py", "sw-dev"],
+    [11, "tc/nvme_admin", "sanitize_overwrite", "test_sanitize.py", "sw-dev"], [12, "tc/fio_io", "flush_after_seq_write", "flush_after_seq_write.fio", "sv"],
+    [13, "tc/fio_io", "flush_mixed_rw", "flush_mixed_rw.fio", "sw-dev"], [14, "tc/power", "spo_during_seq_write", "test_spo.py", "sv"],
+    [15, "tc/power", "spo_during_rand_write", "test_spo.py", "sv"], [16, "tc/power", "spo_repeat_100", "test_spo.py", "sv"],
+    [17, "tc/power", "flush_then_spo", "test_spo.py", "sv"], [18, "tc/fio_io", "seq_read_baseline", "seq_read_baseline.fio", "sv"],
+    [19, "tc/nvme_admin", "smart_log_read", "test_log_page.py", "sw-dev"], [20, "tc/nvme_admin", "identify_controller", "test_identify.py", "sv"],
+    [21, "tc/nvme_admin", "fw_download_chunked", "test_fw_update.py", "sv"], [22, "tc/nvme_admin", "fw_commit_activate_reset", "test_fw_update.py", "sv"],
+    [23, "tc/nvme_admin", "fw_commit_invalid_slot", "test_fw_update.py", "sw-dev"], [24, "tc/fio_io", "dsm_deallocate_basic", "dsm_deallocate_basic.fio", "sv"],
+    [25, "tc/nvme_admin", "dsm_deallocate_then_read", "test_dsm.py", "sw-dev"], [26, "tc/thermal", "thermal_throttle_enter", "test_thermal.py", "sv"],
+    [27, "tc/thermal", "thermal_throttle_exit", "test_thermal.py", "sv"], [28, "tc/nvme_admin", "smart_health_fields", "test_log_page.py", "sw-dev"]
+  ];
+  /* 시나리오-TC 관계: "scenario_id:tc_id" */
+  var R = ["NS-CREATE-S1:1", "NS-CREATE-S1:2", "NS-CREATE-S1:4", "NS-CREATE-S2:3", "NS-DELETE-S1:4", "NS-DELETE-S1:5", "FORMAT-S1:6", "FORMAT-S1:7", "FORMAT-S1:8",
+    "SANITIZE-S1:9", "SANITIZE-S1:10", "SANITIZE-S1:11", "FLUSH-S1:12", "FLUSH-S1:13", "FLUSH-S1:17", "SPOR-S1:14", "SPOR-S1:15", "SPOR-S1:16", "SPOR-S1:17",
+    "FWU-DOWNLOAD-S1:21", "FWU-COMMIT-S1:22", "FWU-COMMIT-S2:23", "DEALLOC-S1:24", "DEALLOC-S1:25", "SMART-LOG-S1:28", "THERMAL-S1:26", "THERMAL-S2:27"];
+
+  /* 제품 구성 7개. omit은 그 구성에 없는 기능이고, unlink는 그 구성에서 식별되지 않은 관계다 */
+  var CONFIGS = [
+    { name: "cfg-a", desc: "예시 제품 구성 A", omit: [], unlink: [] },
+    { name: "cfg-b", desc: "예시 제품 구성 B", omit: ["THERMAL"], unlink: ["FWU-COMMIT-S2:23"] },
+    { name: "cfg-c", desc: "예시 제품 구성 C", omit: ["NS", "NS-CREATE", "NS-DELETE"], unlink: ["DEALLOC-S1:24", "DEALLOC-S1:25"] },
+    { name: "cfg-d", desc: "예시 제품 구성 D", omit: ["SANITIZE"], unlink: ["SPOR-S1:14", "SPOR-S1:15", "SPOR-S1:16", "SPOR-S1:17", "THERMAL-S2:27"] },
+    { name: "cfg-e", desc: "예시 제품 구성 E", omit: [], unlink: ["THERMAL-S2:27", "NS-CREATE-S2:3", "FWU-DOWNLOAD-S1:21"] },
+    { name: "cfg-f", desc: "예시 제품 구성 F", omit: ["PS-TRANSITION", "THERMAL"], unlink: [] },
+    { name: "cfg-g", desc: "예시 제품 구성 G", omit: ["NS", "NS-CREATE", "NS-DELETE", "FWU", "FWU-DOWNLOAD", "FWU-COMMIT"], unlink: ["FORMAT-S1:6", "FORMAT-S1:7", "FORMAT-S1:8", "SMART-LOG-S1:28"] }
+  ];
+
+  function buildConfig(c) {
+    var features = F.filter(function (f) { return c.omit.indexOf(f[0]) < 0; }).map(function (f) {
+      var parent = f[2] ? F.filter(function (p) { return p[0] === f[2]; })[0] : null;
+      return { id: f[0], name: f[1], parent_id: f[2], path: (parent ? parent[1] + " > " : "") + f[1], description: f[3], ims_ref: f[4] };
+    });
+    var fset = {}; features.forEach(function (f) { fset[f.id] = f; });
+    features.forEach(function (f) { f.leaf = !features.some(function (x) { return x.parent_id === f.id; }); });
+    var scenarios = S.filter(function (s) { return fset[s[1]]; }).map(function (s) {
+      return { id: s[0], feature_id: s[1], stimulus: s[2], environment: s[3], response: s[4], response_measure: s[5] };
+    });
+    var sset = {}; scenarios.forEach(function (s) { sset[s.id] = s; });
+    var baseLinks = {};
+    R.forEach(function (r) { var p = r.split(":"); (baseLinks[p[1]] = baseLinks[p[1]] || []).push(p[0]); });
+    var tcs = T.filter(function (t) {
+      var l = baseLinks[t[0]];
+      return !l || l.some(function (sid) { return sset[sid]; });
+    }).map(function (t) { return { id: t[0], suite: t[1], name: t[2], source_file: t[3], owner: t[4], platform: t[4] === "sv" ? "msvp" : "hapsim" }; });
+    var tset = {}; tcs.forEach(function (t) { tset[t.id] = t; });
+    var rels = R.filter(function (r) { return c.unlink.indexOf(r) < 0; }).map(function (r) {
+      var p = r.split(":"); return { scenario_id: p[0], tc_id: Number(p[1]) };
+    }).filter(function (r) { return sset[r.scenario_id] && tset[r.tc_id]; });
+    return { name: c.name, desc: c.desc, features: features, scenarios: scenarios, tcs: tcs, rels: rels, fset: fset, sset: sset, tset: tset };
+  }
+  var DATA = CONFIGS.map(buildConfig);
+
+  /* ---------- 판정: cls는 null(모든 TC) 또는 {axis, value} ---------- */
+  function judge(d, cls) {
+    var inCls = function (t) { return !cls || t[cls.axis] === cls.value; };
+    var sTcs = {}, fTcs = {}, linked = {};
+    d.scenarios.forEach(function (s) { sTcs[s.id] = []; });
+    d.rels.forEach(function (r) {
+      linked[r.tc_id] = true;
+      var t = d.tset[r.tc_id];
+      if (inCls(t)) sTcs[r.scenario_id].push(t);
+    });
+    var leaves = d.features.filter(function (f) { return f.leaf; });
+    var rows = {};
+    leaves.forEach(function (f) {
+      var ss = d.scenarios.filter(function (s) { return s.feature_id === f.id; });
+      var ids = {};
+      ss.forEach(function (s) { sTcs[s.id].forEach(function (t) { ids[t.id] = true; }); });
+      rows[f.id] = { scenarios: ss, tcIds: ids, tc: Object.keys(ids).length, gap: ss.filter(function (s) { return !sTcs[s.id].length; }).length };
+    });
+    d.features.filter(function (f) { return !f.leaf; }).forEach(function (b) {
+      var kids = leaves.filter(function (f) { return f.parent_id === b.id; }), ids = {};
+      kids.forEach(function (k) { Object.keys(rows[k.id].tcIds).forEach(function (i) { ids[i] = true; }); });
+      rows[b.id] = { leafCount: kids.length, uncoveredLeaves: kids.filter(function (k) { return !rows[k.id].tc; }).length, tc: Object.keys(ids).length };
+    });
+    var clsTcs = d.tcs.filter(inCls);
+    return {
+      sTcs: sTcs, rows: rows, leaves: leaves,
+      uncoveredLeaves: leaves.filter(function (f) { return !rows[f.id].tc; }).length,
+      gapScenarios: d.scenarios.filter(function (s) { return !sTcs[s.id].length; }).length,
+      unlinked: clsTcs.filter(function (t) { return !linked[t.id]; }),
+      clsTcCount: clsTcs.length
+    };
+  }
+
+  /* ---------- DOM 도우미 ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function $(id) { return document.getElementById(id); }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+  /* ---------- 상태 ---------- */
+  var VIEWS = [
+    { id: "gaps", name: "검증 공백 보고서" },
+    { id: "features", name: "기능", count: function (d) { return d.features.length; } },
+    { id: "scenarios", name: "시나리오", count: function (d) { return d.scenarios.length; } },
+    { id: "relations", name: "시나리오-TC 관계", count: function (d) { return d.rels.length; } },
+    { id: "tcs", name: "TC", count: function (d) { return d.tcs.length; } },
+    { id: "map", name: "관계 지도" }
+  ];
+  var CLASSES = [null, { axis: "owner", value: "sv" }, { axis: "owner", value: "sw-dev" }, { axis: "platform", value: "msvp" }, { axis: "platform", value: "hapsim" }];
+  var st = { cfg: 0, view: "gaps", cls: 0, gapsOnly: false, open: null, q: "", focus: null, unOpen: false };
+  var drawWires = null;
+
+  function setHash() {
+    var h = DATA[st.cfg].name + "--" + st.view;
+    try { history.replaceState(null, "", "#" + h); } catch (e) { location.hash = h; }
+  }
+  function readHash() {
+    var p = (location.hash || "").slice(1).split("--");
+    DATA.forEach(function (d, i) { if (d.name === p[0]) st.cfg = i; });
+    if (VIEWS.some(function (v) { return v.id === p[1]; })) st.view = p[1];
+  }
+  function go(change) {
+    Object.keys(change).forEach(function (k) { st[k] = change[k]; });
+    setHash(); render();
+  }
+  /* 다른 레코드 화면으로 건너가서 그 레코드를 찾는다 */
+  function jump(view, q) { go({ view: view, q: q, open: null }); window.scrollTo(0, 0); }
+  function idBtn(text, view, q) {
+    var b = el("button", "id", String(text));
+    b.type = "button"; b.title = "이 레코드로 이동";
+    b.addEventListener("click", function (e) { e.stopPropagation(); jump(view, q == null ? String(text) : q); });
+    return b;
+  }
+
+  /* ---------- 왼쪽: 제품 구성 ---------- */
+  function renderConfigs() {
+    var box = $("cfgs"); clear(box);
+    DATA.forEach(function (d, i) {
+      var j = judge(d, null), b = el("button", "cfg");
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(i === st.cfg));
+      b.appendChild(el("span", "cfg-name", d.name));
+      if (j.uncoveredLeaves) b.appendChild(el("span", "cfg-n num", String(j.uncoveredLeaves)));
+      b.title = d.name + ": 검증 대상인 기능 " + j.leaves.length + "개 중 검증되지 않은 기능 " + j.uncoveredLeaves + "개";
+      b.addEventListener("click", function () { go({ cfg: i, open: null, q: "", focus: null }); });
+      box.appendChild(b);
+    });
+  }
+
+  function renderTabs() {
+    var d = DATA[st.cfg], box = $("tabs"); clear(box);
+    VIEWS.forEach(function (v, i) {
+      if (i === 1 || i === 5) box.appendChild(el("span", "tab-sep"));
+      var b = el("button", "tab");
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(v.id === st.view));
+      b.appendChild(el("span", null, v.name));
+      if (v.count) b.appendChild(el("span", "n num", String(v.count(d))));
+      b.addEventListener("click", function () { go({ view: v.id, q: "", open: null, focus: null }); });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- 검증 공백 보고서 ---------- */
+  function clsLabel(c) { return c ? c.value : "모든 TC"; }
+  function stat(label, bad, total, unit) {
+    var s = el("div", "stat");
+    s.appendChild(el("span", "label", label));
+    var v = el("span", "stat-value" + (bad ? " bad" : ""), String(bad));
+    v.appendChild(el("small", null, " / " + total + unit));
+    s.appendChild(v);
+    return s;
+  }
+  function tcLine(t) {
+    var li = el("li");
+    li.appendChild(idBtn(t.id, "tcs", t.name));
+    li.appendChild(el("span", "nm", t.name));
+    li.appendChild(el("span", "who", t.owner + " · " + t.platform));
+    return li;
+  }
+  function renderGaps(view, d) {
+    var cls = CLASSES[st.cls], j = judge(d, cls);
+
+    var sum = el("section", "summary box"), head = el("div", "summary-head");
+    var lab = el("label", "label", "판정에 쓰는 TC"); lab.htmlFor = "cls";
+    var sel = el("select", "pick"); sel.id = "cls";
+    sel.appendChild(new Option("모든 TC", "0"));
+    [["owner", [1, 2]], ["platform", [3, 4]]].forEach(function (g) {
+      var og = document.createElement("optgroup"); og.label = g[0];
+      g[1].forEach(function (i) { og.appendChild(new Option(g[0] + " " + CLASSES[i].value, String(i))); });
+      sel.appendChild(og);
+    });
+    sel.value = String(st.cls);
+    sel.addEventListener("change", function () { go({ cls: Number(sel.value) }); $("cls").focus(); });
+    head.appendChild(lab); head.appendChild(sel);
+    sum.appendChild(head);
+    var stats = el("div", "stats");
+    stats.appendChild(stat("검증되지 않은 기능", j.uncoveredLeaves, j.leaves.length, "개"));
+    stats.appendChild(stat("TC가 없는 인스턴스 시나리오", j.gapScenarios, d.scenarios.length, "개"));
+    stats.appendChild(stat("연결되지 않은 TC", j.unlinked.length, j.clsTcCount, "개"));
+    sum.appendChild(stats);
+    view.appendChild(sum);
+
+    var bar2 = el("div", "bar");
+    bar2.appendChild(el("h3", null, "기능별 검증 상태"));
+    var seg2 = el("div", "seg");
+    [["전체", false], ["공백만", true]].forEach(function (x) {
+      var b = el("button", null, x[0]); b.type = "button"; b.setAttribute("aria-pressed", String(st.gapsOnly === x[1]));
+      b.addEventListener("click", function () { go({ gapsOnly: x[1] }); });
+      seg2.appendChild(b);
+    });
+    bar2.appendChild(seg2);
+    view.appendChild(bar2);
+
+    var sc = el("div", "scroller box"), table = el("table"), thead = el("thead"), tbody = el("tbody"), hr = el("tr");
+    [["기능"], ["판정"], ["TC가 있는 시나리오", "r"], ["TC", "r"]].forEach(function (h) { hr.appendChild(el("th", h[1], h[0])); });
+    thead.appendChild(hr); table.appendChild(thead); table.appendChild(tbody); sc.appendChild(table);
+    var shown = 0;
+    d.features.forEach(function (f) {
+      var r = j.rows[f.id];
+      if (!f.leaf) {
+        if (st.gapsOnly && !r.uncoveredLeaves && !d.features.some(function (k) { return k.parent_id === f.id && j.rows[k.id].gap; })) return;
+        var tr = el("tr", "bundle"), td = el("td"), nm = el("span", "fname");
+        nm.appendChild(el("span", "caret"));
+        nm.appendChild(el("span", "nm", f.name)); nm.appendChild(el("span", "fid", f.id));
+        td.appendChild(nm); tr.appendChild(td);
+        var p = el("td");
+        if (r.uncoveredLeaves) p.appendChild(el("span", "pill crit", "검증되지 않은 기능 " + r.uncoveredLeaves + "개"));
+        tr.appendChild(p);
+        tr.appendChild(el("td"));
+        tr.appendChild(el("td", "r", String(r.tc)));
+        tbody.appendChild(tr);
+        return;
+      }
+      if (st.gapsOnly && r.tc && !r.gap) return;
+      shown++;
+      var open = st.open === f.id;
+      var row = el("tr", "frow" + (open ? " open" : "") + (f.parent_id ? " child" : ""));
+      var c1 = el("td"), btn = el("button", "fname");
+      btn.type = "button"; btn.setAttribute("aria-expanded", String(open));
+      btn.appendChild(el("span", "caret", "▶"));
+      btn.appendChild(el("span", "nm", f.name)); btn.appendChild(el("span", "fid", f.id));
+      c1.appendChild(btn); row.appendChild(c1);
+      var c2 = el("td");
+      c2.appendChild(!r.tc ? el("span", "pill crit", "검증되지 않음") : r.gap ? el("span", "pill warn", "일부 시나리오에 TC 없음") : el("span", "quiet", "검증됨"));
+      row.appendChild(c2);
+      var n = r.scenarios.length;
+      row.appendChild(el("td", "r frac" + (r.gap ? " bad" : ""), (n - r.gap) + " / " + n));
+      row.appendChild(el("td", "r", String(r.tc)));
+      row.addEventListener("click", function () { go({ open: open ? null : f.id }); });
+      tbody.appendChild(row);
+      if (open) {
+        var dr = el("tr", "detail"), dtd = el("td"), grid = el("div", "detail-grid");
+        dtd.colSpan = 4;
+        r.scenarios.forEach(function (s) {
+          var tcs = j.sTcs[s.id], card = el("div", "card"), ch = el("div", "card-head");
+          ch.appendChild(idBtn(s.id, "scenarios"));
+          if (!tcs.length) ch.appendChild(el("span", "pill crit", "TC 없음"));
+          card.appendChild(ch);
+          var dl = el("dl");
+          [["자극", s.stimulus], ["환경", s.environment], ["응답", s.response], ["응답 측정", s.response_measure]].forEach(function (p) {
+            dl.appendChild(el("dt", null, p[0])); dl.appendChild(el("dd", null, p[1]));
+          });
+          card.appendChild(dl);
+          if (tcs.length) {
+            var ul = el("ul", "tc-list");
+            tcs.forEach(function (t) { ul.appendChild(tcLine(t)); });
+            card.appendChild(ul);
+          }
+          grid.appendChild(card);
+        });
+        dtd.appendChild(grid); dr.appendChild(dtd); tbody.appendChild(dr);
+      }
+    });
+    if (!shown) { var e = el("tr"), etd = el("td", "empty", "검증 공백이 있는 기능이 없다."); etd.colSpan = 4; e.appendChild(etd); tbody.appendChild(e); }
+    view.appendChild(sc);
+
+    var det = el("details", "more"), sm = el("summary", null, "연결되지 않은 TC " + j.unlinked.length + "개");
+    sm.appendChild(el("span", null, "어느 인스턴스 시나리오에도 연결되지 않은 TC다."));
+    det.open = st.unOpen;
+    det.addEventListener("toggle", function () { st.unOpen = det.open; });
+    det.appendChild(sm);
+    det.appendChild(recordTable(TC_COLS.slice(0, 6), j.unlinked, "연결되지 않은 TC가 없다."));
+    view.appendChild(det);
+  }
+
+  /* ---------- 관계 지도 ---------- */
+  function related(d, f) {
+    var r = { F: {}, S: {}, T: {} };
+    if (f.kind === "F") {
+      d.features.forEach(function (x) { if (x.id === f.id || x.parent_id === f.id) r.F[x.id] = true; });
+      d.scenarios.forEach(function (s) { if (r.F[s.feature_id]) r.S[s.id] = true; });
+      d.rels.forEach(function (x) { if (r.S[x.scenario_id]) r.T[x.tc_id] = true; });
+    } else if (f.kind === "S") {
+      r.S[f.id] = true; r.F[d.sset[f.id].feature_id] = true;
+      d.rels.forEach(function (x) { if (x.scenario_id === f.id) r.T[x.tc_id] = true; });
+    } else {
+      r.T[f.id] = true;
+      d.rels.forEach(function (x) { if (String(x.tc_id) === String(f.id)) { r.S[x.scenario_id] = true; r.F[d.sset[x.scenario_id].feature_id] = true; } });
+    }
+    return r;
+  }
+  function renderMap(view, d) {
+    var j = judge(d, null), f = st.focus, rel = f ? related(d, f) : null;
+    var n = function (o) { return Object.keys(o).length; };
+
+    var info = el("section", "focus-info box");
+    if (!f) {
+      info.appendChild(el("span", "name", "레코드를 하나 고른다"));
+      info.appendChild(el("span", "txt", "기능, 인스턴스 시나리오, TC 중 하나를 누르면 그 레코드와 이어진 레코드만 강조한다. 붉은 테두리는 TC가 없는 인스턴스 시나리오이고, 점선 테두리는 연결되지 않은 TC다."));
+    } else {
+      var kind, name, text;
+      if (f.kind === "F") { var x = d.fset[f.id]; kind = x.leaf ? "기능" : "묶음 기능"; name = x.name; text = x.description; }
+      else if (f.kind === "S") { var s0 = d.sset[f.id]; kind = "인스턴스 시나리오"; name = s0.id; text = s0.environment + " " + s0.response; }
+      else { var t0 = d.tset[f.id]; kind = "TC"; name = t0.suite + "/" + t0.name; text = t0.owner + " · " + t0.platform + " · " + t0.source_file; }
+      info.appendChild(el("span", "label", kind));
+      info.appendChild(el("span", "name", name));
+      info.appendChild(el("span", "txt", text));
+      var line = el("span", "txt", "이어진 레코드: 기능 " + n(rel.F) + "개 · 인스턴스 시나리오 " + n(rel.S) + "개 · TC " + n(rel.T) + "개  ");
+      var off = el("button", "link", "선택 해제"); off.type = "button";
+      off.addEventListener("click", function () { go({ focus: null }); });
+      line.appendChild(off);
+      info.appendChild(line);
+    }
+    view.appendChild(info);
+
+    var sc = el("div", "scroller box"), map = el("div", "map" + (f ? " focus" : ""));
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "wires" + (f ? " focus" : "")); svg.setAttribute("aria-hidden", "true");
+    map.appendChild(svg);
+    var nodes = {};
+    function node(col, kind, id, text, cls, flag) {
+      var b = el("button", "node " + (cls || ""));
+      b.type = "button"; b.title = text;
+      b.appendChild(el("span", "t", text));
+      if (flag) b.appendChild(el("span", "flag", flag));
+      if (rel && rel[kind][id]) b.classList.add("on");
+      if (f && f.kind === kind && String(f.id) === String(id)) b.classList.add("sel");
+      b.setAttribute("aria-pressed", String(b.classList.contains("sel")));
+      b.addEventListener("click", function () { go({ focus: b.classList.contains("sel") ? null : { kind: kind, id: id } }); });
+      nodes[kind + ":" + id] = b;
+      col.appendChild(b);
+    }
+    function column(title) { var c = el("div", "mcol"); c.appendChild(el("span", "label", title)); map.appendChild(c); return c; }
+    var cf = column("기능 " + d.features.length), cs = column("인스턴스 시나리오 " + d.scenarios.length), ct = column("TC " + d.tcs.length);
+    d.features.forEach(function (x) {
+      node(cf, "F", x.id, x.name, (x.leaf ? "" : "group ") + (x.parent_id ? "kid " : "") + (x.leaf && !j.rows[x.id].tc ? "gap" : ""), x.leaf && !j.rows[x.id].tc ? "검증되지 않음" : null);
+    });
+    d.scenarios.forEach(function (s) { var no = !j.sTcs[s.id].length; node(cs, "S", s.id, s.id, "mono-t " + (no ? "gap" : ""), no ? "TC 없음" : null); });
+    var loose = {}; j.unlinked.forEach(function (t) { loose[t.id] = true; });
+    d.tcs.filter(function (t) { return !loose[t.id]; }).concat(j.unlinked).forEach(function (t) {
+      node(ct, "T", t.id, t.name, "mono-t " + (loose[t.id] ? "loose" : ""), loose[t.id] ? "연결 없음" : null);
+    });
+    sc.appendChild(map); view.appendChild(sc);
+
+    drawWires = function () {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      var base = map.getBoundingClientRect();
+      function wire(a, b, on) {
+        if (!a || !b) return;
+        var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        var x1 = ra.right - base.left, y1 = ra.top + ra.height / 2 - base.top, x2 = rb.left - base.left, y2 = rb.top + rb.height / 2 - base.top, mx = (x1 + x2) / 2;
+        var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", "M" + x1 + " " + y1 + " C" + mx + " " + y1 + " " + mx + " " + y2 + " " + x2 + " " + y2);
+        if (on) p.setAttribute("class", "on");
+        svg.appendChild(p);
+      }
+      d.scenarios.forEach(function (s) { wire(nodes["F:" + s.feature_id], nodes["S:" + s.id], rel && rel.S[s.id] && rel.F[s.feature_id]); });
+      d.rels.forEach(function (x) { wire(nodes["S:" + x.scenario_id], nodes["T:" + x.tc_id], rel && rel.S[x.scenario_id] && rel.T[x.tc_id]); });
+    };
+    drawWires();
+  }
+
+  /* ---------- 레코드 화면 ---------- */
+  function recordTable(cols, rows, emptyText) {
+    var sc = el("div", "scroller box"), table = el("table"), thead = el("thead"), tbody = el("tbody"), hr = el("tr");
+    cols.forEach(function (c) { hr.appendChild(el("th", (c.field ? "field " : "") + (c.cls || ""), c.h)); });
+    thead.appendChild(hr); table.appendChild(thead); table.appendChild(tbody); sc.appendChild(table);
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      cols.forEach(function (c) {
+        var td = el("td", c.cls), v = c.get(r);
+        if (v == null) td.appendChild(el("span", "null", "null"));
+        else if (typeof v === "object") td.appendChild(v);
+        else td.textContent = String(v);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    if (!rows.length) { var e = el("tr"), td = el("td", "empty", emptyText); td.colSpan = cols.length; e.appendChild(td); tbody.appendChild(e); }
+    return sc;
+  }
+  function monoId(v) { return el("span", "id", String(v)); }
+
+  var TC_COLS = [
+    { h: "id", field: true, cls: "nowrap", get: function (t) { return monoId(t.id); } },
+    { h: "suite", field: true, cls: "nowrap", get: function (t) { return el("span", "mono", t.suite); } },
+    { h: "name", field: true, get: function (t) { return el("span", "mono", t.name); } },
+    { h: "source_file", field: true, get: function (t) { return el("span", "mono", t.source_file); } },
+    { h: "owner", field: true, get: function (t) { return el("span", "tag", t.owner); } },
+    { h: "platform", field: true, get: function (t) { return el("span", "tag", t.platform); } },
+    { h: "연결된 시나리오", cls: "joined", get: function (t) {
+        var d = DATA[st.cfg], ids = d.rels.filter(function (r) { return r.tc_id === t.id; }).map(function (r) { return r.scenario_id; });
+        if (!ids.length) return el("span", "pill warn", "연결 없음");
+        var box = el("span", "marks");
+        ids.forEach(function (id) { box.appendChild(idBtn(id, "scenarios")); });
+        return box;
+      } }
+  ];
+  var RECORDS = {
+    features: {
+      title: "기능 레코드", placeholder: "ID, 이름, 설명으로 찾기",
+      rows: function (d) { return d.features; },
+      text: function (f) { return [f.id, f.name, f.path, f.description, f.ims_ref].join(" "); },
+      cols: [
+        { h: "id", field: true, cls: "nowrap", get: function (f) { return monoId(f.id); } },
+        { h: "name", field: true, cls: "nowrap", get: function (f) { return f.name; } },
+        { h: "path", field: true, get: function (f) { return f.path; } },
+        { h: "parent_id", field: true, cls: "nowrap", get: function (f) { return f.parent_id ? idBtn(f.parent_id, "features") : null; } },
+        { h: "description", field: true, cls: "text", get: function (f) { return f.description; } },
+        { h: "ims_ref", field: true, cls: "nowrap", get: function (f) { return el("span", "mono", f.ims_ref); } },
+        { h: "구분", cls: "joined nowrap", get: function (f) { return el("span", "pill plain", f.leaf ? "검증 대상" : "묶음"); } }
+      ]
+    },
+    scenarios: {
+      title: "인스턴스 시나리오 레코드", placeholder: "ID, 기능, 내용으로 찾기",
+      rows: function (d) { return d.scenarios; },
+      text: function (s) { return [s.id, s.feature_id, s.stimulus, s.environment, s.response, s.response_measure].join(" "); },
+      cols: [
+        { h: "id", field: true, cls: "nowrap", get: function (s) { return monoId(s.id); } },
+        { h: "feature_id", field: true, cls: "nowrap", get: function (s) { return idBtn(s.feature_id, "features"); } },
+        { h: "stimulus", field: true, cls: "text", get: function (s) { return s.stimulus; } },
+        { h: "environment", field: true, cls: "text", get: function (s) { return s.environment; } },
+        { h: "response", field: true, cls: "text", get: function (s) { return s.response; } },
+        { h: "response_measure", field: true, cls: "text", get: function (s) { return s.response_measure; } }
+      ]
+    },
+    relations: {
+      title: "시나리오-TC 관계 레코드", placeholder: "시나리오 ID, TC 이름으로 찾기",
+      rows: function (d) { return d.rels; },
+      text: function (r) { var d = DATA[st.cfg], t = d.tset[r.tc_id]; return [r.scenario_id, r.tc_id, t.name, t.suite, d.sset[r.scenario_id].feature_id].join(" "); },
+      cols: [
+        { h: "scenario_id", field: true, cls: "nowrap", get: function (r) { return idBtn(r.scenario_id, "scenarios"); } },
+        { h: "tc_id", field: true, cls: "nowrap", get: function (r) { return idBtn(r.tc_id, "tcs", DATA[st.cfg].tset[r.tc_id].name); } },
+        { h: "기능", cls: "joined nowrap", get: function (r) { var d = DATA[st.cfg]; return d.fset[d.sset[r.scenario_id].feature_id].name; } },
+        { h: "TC 이름", cls: "joined", get: function (r) { var t = DATA[st.cfg].tset[r.tc_id]; return el("span", "mono", t.suite + "/" + t.name); } },
+        { h: "owner", cls: "joined", get: function (r) { return el("span", "tag", DATA[st.cfg].tset[r.tc_id].owner); } },
+        { h: "platform", cls: "joined", get: function (r) { return el("span", "tag", DATA[st.cfg].tset[r.tc_id].platform); } }
+      ]
+    },
+    tcs: {
+      title: "TC 레코드", placeholder: "suite, 이름, 소스 코드 이름으로 찾기",
+      rows: function (d) { return d.tcs; },
+      text: function (t) { return [t.id, t.suite, t.name, t.source_file, t.owner, t.platform].join(" "); },
+      cols: TC_COLS
+    }
+  };
+  function renderRecords(view, d) {
+    var R0 = RECORDS[st.view], all = R0.rows(d);
+    var bar = el("div", "bar"), h = el("h3", null, R0.title), tools = el("div", "tools");
+    var hint = el("span", "hint", "파란 머리글은 레코드의 필드이고, 나머지 열은 읽기 쉽게 덧붙인 참조 정보다.");
+    var input = el("input", "search");
+    input.type = "search"; input.id = "q-" + st.view; input.placeholder = R0.placeholder; input.value = st.q;
+    input.setAttribute("aria-label", "찾기");
+    tools.appendChild(input);
+    bar.appendChild(h); bar.appendChild(tools);
+    view.appendChild(bar);
+    var slot = el("div", "view"), foot = el("p", "foot");
+    view.appendChild(slot);
+    function draw() {
+      var q = st.q.trim().toLowerCase();
+      var rows = q ? all.filter(function (r) { return R0.text(r).toLowerCase().indexOf(q) >= 0; }) : all;
+      clear(slot);
+      slot.appendChild(recordTable(R0.cols, rows, "조건에 맞는 레코드가 없다."));
+      foot.textContent = "레코드 " + all.length + "개 중 " + rows.length + "개를 표시한다.";
+      slot.appendChild(foot);
+      slot.appendChild(hint);
+    }
+    input.addEventListener("input", function () { st.q = input.value; draw(); });
+    draw();
+  }
+
+  function render() {
+    var d = DATA[st.cfg], view = $("view");
+    renderConfigs(); renderTabs();
+    $("cfg-title").textContent = d.name;
+    $("cfg-desc").textContent = d.desc;
+    clear(view);
+    drawWires = null;
+    if (st.view === "gaps") renderGaps(view, d); else if (st.view === "map") renderMap(view, d); else renderRecords(view, d);
+  }
+
+  window.addEventListener("resize", function () { if (drawWires) drawWires(); });
+  window.addEventListener("hashchange", function () { readHash(); render(); });
+  readHash(); render();
+})();
+</script>
+</body>
+</html>

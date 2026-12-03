@@ -14,6 +14,8 @@ SSD FW의 기능을 시나리오로 세분하고, 시나리오와 TC 사이의 �
 - `examples/`: 예시 데이터. 실제 데이터가 아니다.
 - `.claude/skills/ftm-query/`: 조회 스킬. 안내 문서(`SKILL.md`), 정의 파일(`schema.sql`), 조회 스크립트와 변환 명령(`scripts/`), 보고서 명령과 화면의 틀(`report/`)로 구성한다. `report/`는 `scripts/common.py`에만 의존하게 유지한다. `schema.sql`을 고치면 `SKILL.md`의 스키마 설명도 함께 고친다.
 - `.claude/lib/`: 스킬이 함께 쓰는 공용 폴더. 원본 파일의 이름과 필드 목록, 원본을 읽고 검사하는 함수(`ftm_core/sources.py`), PyYAML의 사본(`vendor/`)으로 구성한다. `ftm_core/sources.py`는 스킬의 스크립트(`common`, `build`, `query`)를 불러오지 않게 유지한다. `vendor/`의 파일은 고치지 않는다.
+- `site/`: GitHub Pages로 게시하는 대시보드. 제품 구성별로 네 테이블의 레코드, 검증 공백 보고서, 관계 지도를 보여 주는 정적 페이지(`index.html`)이며, 지금은 페이지 안에 넣은 예시 데이터로 동작한다. `main`에 반영하면 `.github/workflows/pages.yml`이 게시한다.
+- `icon.svg`: 프로젝트 아이콘. 대시보드의 브랜드 표지와 같은 그림이며, 한쪽을 고치면 다른 쪽도 함께 고친다.
 - `tests/`: 스킬의 테스트. 저장소 최상위에서 `python3 -m unittest discover -s tests`로 실행한다.
 
 ## 작업 규칙

@@ -1,0 +1,41 @@
+# site/ 폴더의 대시보드를 GitHub Pages에 게시한다.
+# 저장소의 Settings > Pages에서 Source를 "GitHub Actions"로 지정해야 동작한다.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "icon.svg"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 게시할 폴더 구성
+        run: |
+          mkdir _site
+          cp -r site/. _site/
+          cp icon.svg _site/icon.svg
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
